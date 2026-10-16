@@ -1,65 +1,117 @@
-using UnityEngine;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
-using TMPro;
+using UnityEngine;
 
 public class NetworkMenu : MonoBehaviour
 {
-    [SerializeField] private TMP_InputField addressInput;
+    [SerializeField] private GameObject menuPanel;
+    [SerializeField] private GameObject disconnectButton;
 
-    private ushort port = 7777;
+    private NetworkManager networkManager;
+    private const ushort Port = 7777;
 
-    public void StartHost()
+    private void Start()
     {
-        UnityTransport transport =
-            NetworkManager.Singleton.NetworkConfig.NetworkTransport
-                as UnityTransport;
+        networkManager = NetworkManager.Singleton;
 
-        if (transport == null)
+        if (networkManager == null)
         {
-            Debug.LogError("Unity Transport не найден!");
+            Debug.LogError("NetworkManager не найден в сцене!");
             return;
         }
 
-        transport.SetConnectionData(
-            "127.0.0.1",
-            port,
-            "0.0.0.0"
-        );
+        networkManager.OnClientConnectedCallback += OnConnected;
+        networkManager.OnClientDisconnectCallback += OnDisconnected;
 
-        NetworkManager.Singleton.StartHost();
+        if (disconnectButton != null)
+            disconnectButton.SetActive(false);
+    }
+
+    public void StartHost()
+    {
+        UnityTransport transport = GetTransport();
+        if (transport == null) return;
+
+        transport.SetConnectionData("127.0.0.1", Port, "0.0.0.0");
+
+        if (!networkManager.StartHost())
+            Debug.LogError("Не удалось запустить Host.");
     }
 
     public void StartClient()
     {
-        UnityTransport transport =
-            NetworkManager.Singleton.NetworkConfig.NetworkTransport
-                as UnityTransport;
+        UnityTransport transport = GetTransport();
+        if (transport == null) return;
 
-        if (transport == null)
-        {
-            Debug.LogError("Unity Transport не найден!");
-            return;
-        }
+        transport.SetConnectionData("127.0.0.1", Port);
 
-        string address = addressInput.text.Trim();
-
-        if (string.IsNullOrEmpty(address))
-        {
-            address = "127.0.0.1";
-        }
-
-        transport.SetConnectionData(address, port);
-
-        NetworkManager.Singleton.StartClient();
+        if (!networkManager.StartClient())
+            Debug.LogError("Не удалось запустить Client.");
+        else
+            Debug.Log("Client запущен, ожидаем подключения...");
     }
 
     public void Disconnect()
     {
-        if (NetworkManager.Singleton != null &&
-            NetworkManager.Singleton.IsListening)
+        if (networkManager != null && networkManager.IsListening)
         {
-            NetworkManager.Singleton.Shutdown();
+            networkManager.Shutdown();
         }
+
+        ShowMenu();
+    }
+
+    private UnityTransport GetTransport()
+    {
+        if (networkManager == null)
+        {
+            Debug.LogError("NetworkManager не найден!");
+            return null;
+        }
+
+        UnityTransport transport =
+            networkManager.NetworkConfig.NetworkTransport as UnityTransport;
+
+        if (transport == null)
+            Debug.LogError("UnityTransport не найден!");
+
+        return transport;
+    }
+
+    private void OnConnected(ulong clientId)
+    {
+        if (clientId != networkManager.LocalClientId)
+            return;
+
+        Debug.Log("Подключение установлено!");
+
+        if (menuPanel != null)
+            menuPanel.SetActive(false);
+
+        if (disconnectButton != null)
+            disconnectButton.SetActive(true);
+    }
+
+    private void OnDisconnected(ulong clientId)
+    {
+        if (clientId == networkManager.LocalClientId)
+            ShowMenu();
+    }
+
+    private void ShowMenu()
+    {
+        if (menuPanel != null)
+            menuPanel.SetActive(true);
+
+        if (disconnectButton != null)
+            disconnectButton.SetActive(false);
+    }
+
+    private void OnDestroy()
+    {
+        if (networkManager == null) return;
+
+        networkManager.OnClientConnectedCallback -= OnConnected;
+        networkManager.OnClientDisconnectCallback -= OnDisconnected;
     }
 }
