@@ -8,6 +8,7 @@ public class PlayerLook : NetworkBehaviour
     [SerializeField] private float mouseSensitivity = 0.1f;
 
     private float verticalRotation;
+    private bool isPaused;
 
     public override void OnNetworkSpawn()
     {
@@ -33,6 +34,21 @@ public class PlayerLook : NetworkBehaviour
     private void Update()
     {
         if (!IsOwner || Mouse.current == null)
+            return;
+        
+        if (Keyboard.current != null &&
+            Keyboard.current.escapeKey.wasPressedThisFrame)
+        {
+            isPaused = !isPaused;
+
+            Cursor.lockState = isPaused
+                ? CursorLockMode.None
+                : CursorLockMode.Locked;
+
+            Cursor.visible = isPaused;
+        }
+
+        if (isPaused)
             return;
 
         Vector2 mouseDelta = Mouse.current.delta.ReadValue();

@@ -373,8 +373,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   ShowTopMostFoldoutHeaderGroup: 1
   speed: 5
-  gravity: -9.8
-  jumpHeight: 1.5
+  gravity: -11
+  jumpHeight: 2
   jumpBufferTime: 0.15
 --- !u!143 &-5914690793671934100
 CharacterController:
