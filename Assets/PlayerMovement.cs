@@ -13,36 +13,50 @@ public class PlayerMovement : NetworkBehaviour
     private float verticalVelocity;
     private float jumpBufferCounter;
 
+    bool paused = GamePause.Instance != null &&
+                  GamePause.Instance.IsPaused;
+
     private void Awake()
     {
         controller = GetComponent<CharacterController>();
     }
+
 
     private void Update()
     {
         if (!IsOwner || controller == null)
             return;
 
-        Keyboard keyboard = Keyboard.current;
+        bool paused = GamePause.Instance != null &&
+                      GamePause.Instance.IsPaused;
 
-        if (keyboard != null && keyboard.spaceKey.wasPressedThisFrame)
-        {
-            jumpBufferCounter = jumpBufferTime;
-        }
-        else
-        {
-            jumpBufferCounter -= Time.deltaTime;
-        }
+        Keyboard keyboard = Keyboard.current;
 
         float moveX = 0f;
         float moveZ = 0f;
 
-        if (keyboard != null)
+        if (!paused)
         {
-            if (keyboard.dKey.isPressed) moveX += 1f;
-            if (keyboard.aKey.isPressed) moveX -= 1f;
-            if (keyboard.wKey.isPressed) moveZ += 1f;
-            if (keyboard.sKey.isPressed) moveZ -= 1f;
+            if (keyboard != null)
+            {
+                if (keyboard.spaceKey.wasPressedThisFrame)
+                    jumpBufferCounter = jumpBufferTime;
+                else
+                    jumpBufferCounter -= Time.deltaTime;
+
+                if (keyboard.dKey.isPressed) moveX += 1f;
+                if (keyboard.aKey.isPressed) moveX -= 1f;
+                if (keyboard.wKey.isPressed) moveZ += 1f;
+                if (keyboard.sKey.isPressed) moveZ -= 1f;
+            }
+            else
+            {
+                jumpBufferCounter = 0f;
+            }
+        }
+        else
+        {
+            jumpBufferCounter = 0f;
         }
 
         Vector3 horizontalMove =
@@ -53,7 +67,7 @@ public class PlayerMovement : NetworkBehaviour
             verticalVelocity = -2f;
         }
 
-        if (controller.isGrounded && jumpBufferCounter > 0f)
+        if (!paused && controller.isGrounded && jumpBufferCounter > 0f)
         {
             verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
             jumpBufferCounter = 0f;
@@ -61,10 +75,17 @@ public class PlayerMovement : NetworkBehaviour
 
         verticalVelocity += gravity * Time.deltaTime;
 
+        float currentSpeed = speed;
+
+        if (!paused && keyboard != null && keyboard.shiftKey.isPressed)
+        {
+            currentSpeed = speed * 2f;
+        }
+
         Vector3 velocity = new Vector3(
-            horizontalMove.x * speed,
+            horizontalMove.x * currentSpeed,
             verticalVelocity,
-            horizontalMove.z * speed
+            horizontalMove.z * currentSpeed
         );
 
         controller.Move(velocity * Time.deltaTime);

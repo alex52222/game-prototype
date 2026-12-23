@@ -1,180 +1,197 @@
-
 using System;
 using System.Threading.Tasks;
 using UnityEngine;
-using Unity.Netcode;
-using Unity.Netcode.Transports.UTP;
 using Unity.Services.Core;
 using Unity.Services.Authentication;
 using Unity.Services.Relay;
 using Unity.Services.Relay.Models;
+using Unity.Netcode;
+using Unity.Netcode.Transports.UTP;
+using Unity.Networking.Transport.Relay;
 
 public class RelayManager : MonoBehaviour
 {
-    private string joinCode = "";
-    private string joinCodeInput = "";
-    private string status = "Not connected";
-
-    private bool busy = false;
-
-    private const int MaxConnections = 7;
-    private const string ConnectionType = "dtls";
-
-    private async Task InitializeServices()
+    //переменные
+    private Allocation _relay;
+    private string _joincode;
+    private JoinAllocation _joinAllocation;
+    private string _inputJoinCode = "";
+    private bool _isConnecting = false;
+    private string _statusMessage = "";
+    private bool _menuVisible = true;
+    
+    
+    // Инициализация Unity Services
+    private async void Start()
     {
-        if (UnityServices.State != ServicesInitializationState.Initialized)
-        {
-            await UnityServices.InitializeAsync();
-        }
+        await InitializeServicesAsync(); //инициализируем на старте с await  
 
-        if (!AuthenticationService.Instance.IsSignedIn)
-        {
-            await AuthenticationService.Instance.SignInAnonymouslyAsync();
-        }
 
-        Debug.Log("Player ID: " + AuthenticationService.Instance.PlayerId);
     }
 
-    private async void CreateRelay()
+    private async Task InitializeServicesAsync()
     {
-        busy = true;
-        status = "Creating Relay...";
-
         try
         {
-            await InitializeServices();
+        //реализация инициализации
+        await UnityServices.InitializeAsync();
 
-            Allocation allocation =
-                await RelayService.Instance.CreateAllocationAsync(MaxConnections);
-
-            var transport = NetworkManager.Singleton.GetComponent<UnityTransport>();
-
-            transport.SetRelayServerData(
-                AllocationUtils.ToRelayServerData(allocation, ConnectionType)
-            );
-
-            joinCode = await RelayService.Instance.GetJoinCodeAsync(
-                allocation.AllocationId
-            );
-
-            bool started = NetworkManager.Singleton.StartHost();
-
-            status = started
-                ? "Host started!"
-                : "Failed to start Host";
-
-            Debug.Log("Relay Join Code: " + joinCode);
+        if (AuthenticationService.Instance.IsSignedIn){}//тут них не надо
+        
+        else
+        {
+           await AuthenticationService.Instance.SignInAnonymouslyAsync();
         }
+        Debug.Log("Player ID:" + AuthenticationService.Instance.PlayerId);
+        }
+        
         catch (Exception e)
         {
-            status = "Error: " + e.Message;
             Debug.LogException(e);
+            // throw;
+        }
+    }
+    
+    // Создание Relay
+    private async Task RelayCreate()
+    { 
+        _relay = await RelayService.Instance.CreateAllocationAsync(7);
+    }
+    // Получение Join Code
+    private async Task GetJoinCode()
+    {
+        _joincode = await RelayService.Instance.GetJoinCodeAsync(_relay.AllocationId);
+    }
+
+    private void ConfigureTransport()
+    {
+        NetworkManager networkManager = NetworkManager.Singleton;
+        var transport = networkManager.GetComponent<UnityTransport>();
+        var preobrazovatel = AllocationUtils.ToRelayServerData(_relay, "dtls");
+        transport.SetRelayServerData(preobrazovatel);
+    }
+
+    private async Task CreateHost()
+    {
+        try
+        {
+            if (NetworkManager.Singleton.IsListening || _isConnecting == true)
+            {
+                Debug.Log("Уже подключены или запущен хост");
+                return;
+            }
+
+            _isConnecting = true;
+            await RelayCreate();
+            await GetJoinCode();
+            Debug.Log("Join Code: " + _joincode);
+            ConfigureTransport();
+            NetworkManager.Singleton.StartHost();
+            _menuVisible = false;
         }
         finally
         {
-            busy = false;
+            _isConnecting = false;
         }
     }
-
-    private async void JoinRelay()
-    {
-        busy = true;
-        status = "Joining Relay...";
-
-        try
-        {
-            await InitializeServices();
-
-            JoinAllocation allocation =
-                await RelayService.Instance.JoinAllocationAsync(
-                    joinCodeInput.Trim()
-                );
-
-            var transport = NetworkManager.Singleton.GetComponent<UnityTransport>();
-
-            transport.SetRelayServerData(
-                AllocationUtils.ToRelayServerData(allocation, ConnectionType)
-            );
-
-            bool started = NetworkManager.Singleton.StartClient();
-
-            status = started
-                ? "Connecting to Host..."
-                : "Failed to start Client";
-        }
-        catch (Exception e)
-        {
-            status = "Error: " + e.Message;
-            Debug.LogException(e);
-        }
-        finally
-        {
-            busy = false;
-        }
-    }
-
-    private void Disconnect()
-    {
-        NetworkManager.Singleton.Shutdown();
-        joinCode = "";
-        status = "Disconnected";
-    }
+        
 
     private void OnGUI()
     {
-        GUILayout.BeginArea(
-            new Rect(20, 20, 320, 280),
-            GUI.skin.box
-        );
-
-        GUILayout.Label("MULTIPLAYER PROTOTYPE");
-        GUILayout.Space(10);
-
-        GUILayout.Label("Status: " + status);
-
-        GUILayout.Space(10);
-
-        bool networkRunning =
-            NetworkManager.Singleton != null &&
-            NetworkManager.Singleton.IsListening;
-        
-
-        GUI.enabled = !busy && !networkRunning;
-
-        if (GUILayout.Button("CREATE HOST", GUILayout.Height(35)))
+        if (!_menuVisible)
+            return;
+        if (GUI.Button(new Rect(20, 20, 150, 40), "Create Host"))
         {
-            CreateRelay();
+           _ = CreateHost();
         }
-
-        GUILayout.Space(10);
-
-        GUILayout.Label("Your Join Code: " + joinCode);
-
-        GUILayout.Space(10);
-
-        joinCodeInput = GUILayout.TextField(joinCodeInput);
-
-        if (GUILayout.Button("JOIN GAME", GUILayout.Height(35)))
+        _inputJoinCode = GUI.TextField(
+            new Rect(20, 100, 150, 30),
+            _inputJoinCode);
+        if (GUI.Button(new Rect(20, 140, 150, 40), "Join Game"))
         {
-            if (!string.IsNullOrWhiteSpace(joinCodeInput))
-            {
-                JoinRelay();
-            }
-            else
-            {
-                status = "Enter a Join Code";
-            }
+            _ = JoinGame(_inputJoinCode);
         }
-
-        GUI.enabled = !busy;
-
-        if (GUILayout.Button("DISCONNECT", GUILayout.Height(30)))
+        if (GUI.Button(new Rect(20, 190, 150, 40), "Disconnect"))
         {
             Disconnect();
         }
+        GUI.Label(new Rect(20, 280, 300, 30), "Room Code: " + _joincode);
+        GUI.Label(new Rect(20, 240, 300, 60), _statusMessage);
+    }
 
-        GUI.enabled = true;
+    private async Task JoinRelay(string joinCode)
+    {
+        _joinAllocation = await RelayService.Instance.JoinAllocationAsync(joinCode);
+    }
+    
+    private void ConfigureClientTransport()
+    {
+        NetworkManager networkManager = NetworkManager.Singleton;
+        var transport = networkManager.GetComponent<UnityTransport>();
+        var preobrazovatel = AllocationUtils.ToRelayServerData(_joinAllocation, "dtls");
+        transport.SetRelayServerData(preobrazovatel);
+    }
+    
+    private async Task JoinGame(string joinCode)
+    {
+        try
+        {
+            if (NetworkManager.Singleton.IsListening || _isConnecting == true)
+            {
+                Debug.Log("Уже подключены или запущен хост");
+                return;
+            }
 
-        GUILayout.EndArea();
+            _isConnecting = true;
+            await JoinRelay(joinCode);
+            ConfigureClientTransport();
+            NetworkManager.Singleton.StartClient();
+            _menuVisible = false;
+        }
+        catch(Exception e)
+        {
+            _statusMessage = "Не удалось подключиться. Проверь код и интернет.";
+            _inputJoinCode = "";
+            Debug.LogException(e);
+        }
+        finally
+        {
+            _isConnecting = false;
+        }
+    }
+
+    // Отключение
+    private void Disconnect()
+    {
+        if (NetworkManager.Singleton != null)
+        {
+            NetworkManager.Singleton.Shutdown();
+        }
+        _menuVisible = true;
+    }
+    private void Update()
+    {
+        if (NetworkManager.Singleton == null)
+            return;
+
+        if (!NetworkManager.Singleton.IsListening)
+        {
+            _menuVisible = true;
+            return;
+        }
+
+        if (GamePause.Instance != null)
+        {
+            _menuVisible = GamePause.Instance.IsPaused;
+        }
+        if (Time.frameCount % 120 == 0)
+        {
+            Debug.Log(
+                "Listening: " + NetworkManager.Singleton.IsListening +
+                " | Paused: " + (GamePause.Instance != null &&
+                                 GamePause.Instance.IsPaused) +
+                " | Menu: " + _menuVisible
+            );
+        }
     }
 }

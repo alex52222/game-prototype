@@ -8,17 +8,19 @@ public class PlayerLook : NetworkBehaviour
     [SerializeField] private float mouseSensitivity = 0.1f;
 
     private float verticalRotation;
-    private bool isPaused;
 
     public override void OnNetworkSpawn()
     {
         if (!IsOwner)
         {
             Camera playerCamera = cameraPivot.GetComponentInChildren<Camera>();
+
             if (playerCamera != null)
             {
                 playerCamera.enabled = false;
+
                 AudioListener listener = playerCamera.GetComponent<AudioListener>();
+
                 if (listener != null)
                     listener.enabled = false;
             }
@@ -33,22 +35,28 @@ public class PlayerLook : NetworkBehaviour
 
     private void Update()
     {
-        if (!IsOwner || Mouse.current == null)
+        if (!IsOwner)
             return;
-        
+
         if (Keyboard.current != null &&
             Keyboard.current.escapeKey.wasPressedThisFrame)
         {
-            isPaused = !isPaused;
+            if (GamePause.Instance != null)
+            {
+                GamePause.Instance.TogglePause();
 
-            Cursor.lockState = isPaused
-                ? CursorLockMode.None
-                : CursorLockMode.Locked;
+                Cursor.lockState = GamePause.Instance.IsPaused
+                    ? CursorLockMode.None
+                    : CursorLockMode.Locked;
 
-            Cursor.visible = isPaused;
+                Cursor.visible = GamePause.Instance.IsPaused;
+            }
         }
 
-        if (isPaused)
+        if (GamePause.Instance != null && GamePause.Instance.IsPaused)
+            return;
+
+        if (Mouse.current == null)
             return;
 
         Vector2 mouseDelta = Mouse.current.delta.ReadValue();
