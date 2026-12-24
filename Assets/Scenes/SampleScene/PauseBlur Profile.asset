@@ -17,14 +17,14 @@ MonoBehaviour:
     m_OverrideState: 1
     m_Value: 1
   gaussianStart:
-    m_OverrideState: 0
-    m_Value: 10
+    m_OverrideState: 1
+    m_Value: 0
   gaussianEnd:
-    m_OverrideState: 0
-    m_Value: 30
+    m_OverrideState: 1
+    m_Value: 0.1
   gaussianMaxRadius:
     m_OverrideState: 1
-    m_Value: 1.061
+    m_Value: 1.5
   highQualitySampling:
     m_OverrideState: 1
     m_Value: 1

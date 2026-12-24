@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using Unity.Netcode;
 using UnityEngine.InputSystem;
@@ -6,6 +7,8 @@ public class PlayerLook : NetworkBehaviour
 {
     [SerializeField] private Transform cameraPivot;
     [SerializeField] private float mouseSensitivity = 0.1f;
+    [SerializeField] private Transform headBone;
+    [SerializeField] private Transform neckBone;
 
     private float verticalRotation;
 
@@ -72,6 +75,15 @@ public class PlayerLook : NetworkBehaviour
         cameraPivot.localRotation = Quaternion.Euler(verticalRotation, 0f, 0f);
     }
 
+    private void LateUpdate()
+    {
+        if (IsOwner && headBone !=null && neckBone !=null)
+        {
+            headBone.localScale = Vector3.zero;
+            neckBone.localScale = Vector3.zero;
+        }
+    }
+
     private void OnDisable()
     {
         if (IsOwner)
@@ -80,4 +92,5 @@ public class PlayerLook : NetworkBehaviour
             Cursor.visible = true;
         }
     }
+    
 }
